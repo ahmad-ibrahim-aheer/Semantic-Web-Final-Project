@@ -1,0 +1,14 @@
+@prefix : <http://example.org/rental-agency#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+
+# DELIBERATE ERROR: apartment1 is let twice. lease1 is already active on it.
+# Open this file in Protege (it imports rental-agency.ttl from the same folder) and start HermiT.
+
+<http://example.org/rental-agency-error-demo> a owl:Ontology ;
+    owl:imports <http://example.org/rental-agency> .
+
+:lease5 a owl:NamedIndividual , :Lease ;
+    :coversProperty :apartment1 ;
+    :hasTenant :tenantBilal ;
+    :leaseStatus "active" ;
+    owl:differentFrom :lease1 .

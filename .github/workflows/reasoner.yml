@@ -1,0 +1,21 @@
+name: HermiT reasoner
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  reason:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: curl -sSfLo robot.jar https://github.com/ontodev/robot/releases/download/v1.9.6/robot.jar
+      - name: Ontology is valid OWL 2 DL
+        run: java -jar robot.jar validate-profile --profile DL --input rental-agency.ttl --output profile.txt
+      - name: Ontology is consistent
+        run: java -jar robot.jar reason --reasoner hermit --input rental-agency.ttl --output reasoned.ttl
+      - name: Error demo is inconsistent
+        run: |
+          if java -jar robot.jar reason --reasoner hermit --input error-demo.ttl --output bad.ttl > log.txt 2>&1; then
+            echo "Expected an inconsistency"; exit 1
+          fi
+          cat log.txt
+          grep -qi "inconsistent" log.txt

@@ -1,0 +1,212 @@
+@prefix : <http://example.org/rental-agency#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://example.org/rental-agency> a owl:Ontology ;
+    rdfs:label "Residential Property Rental Agency Ontology" ;
+    rdfs:comment "Models homes, landlords, tenants, agents, leases, payments and maintenance for a rental agency. All individuals are invented. Rents are in PKR." .
+
+#################################################################
+# 1. Classes (20)
+#################################################################
+
+:Person a owl:Class ; rdfs:comment "Anyone who deals with the agency." .
+:Tenant a owl:Class ; rdfs:subClassOf :Person ; rdfs:comment "A person named on a lease as renting a home." .
+:Landlord a owl:Class ; rdfs:subClassOf :Person ; rdfs:comment "A person who owns a home let through the agency." .
+:Agent a owl:Class ; rdfs:subClassOf :Person ,
+        [ a owl:Restriction ; owl:onProperty :worksFor ; owl:someValuesFrom :RentalAgency ] ;
+    rdfs:comment "A person who manages homes for a rental agency." .
+
+:RentalAgency a owl:Class ; rdfs:comment "A business that lets homes on behalf of landlords." .
+
+:ResidentialProperty a owl:Class ;
+    rdfs:subClassOf
+        [ a owl:Restriction ; owl:onProperty :ownedBy ; owl:someValuesFrom :Landlord ] ,
+        [ a owl:Restriction ; owl:onProperty :coveredBy ; owl:maxQualifiedCardinality "1"^^xsd:nonNegativeInteger ; owl:onClass :ActiveLease ] ;
+    rdfs:comment "A home that can be rented. It can have at most one active lease at a time." .
+:Apartment a owl:Class ; rdfs:subClassOf :ResidentialProperty ; rdfs:comment "A self-contained home inside a larger building." .
+:House a owl:Class ; rdfs:subClassOf :ResidentialProperty ; rdfs:comment "A home that occupies its own building." .
+:Studio a owl:Class ; rdfs:subClassOf :ResidentialProperty ,
+        [ a owl:Restriction ; owl:onProperty :numberOfBedrooms ; owl:hasValue 0 ] ;
+    rdfs:comment "A one-room home with no separate bedroom." .
+
+:Location a owl:Class ; rdfs:comment "A place in which a home can be found." .
+:City a owl:Class ; rdfs:subClassOf :Location .
+:Neighbourhood a owl:Class ; rdfs:subClassOf :Location ,
+        [ a owl:Restriction ; owl:onProperty :directlyIn ; owl:someValuesFrom :City ] ,
+        [ a owl:Restriction ; owl:onProperty :directlyIn ; owl:allValuesFrom :City ] .
+
+:Lease a owl:Class ;
+    rdfs:subClassOf
+        [ a owl:Restriction ; owl:onProperty :coversProperty ; owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ; owl:onClass :ResidentialProperty ] ,
+        [ a owl:Restriction ; owl:onProperty :hasTenant ; owl:minQualifiedCardinality "1"^^xsd:nonNegativeInteger ; owl:onClass :Tenant ] ,
+        [ a owl:Restriction ; owl:onProperty :hasTenant ; owl:maxQualifiedCardinality "4"^^xsd:nonNegativeInteger ; owl:onClass :Tenant ] ;
+    rdfs:comment "A rental contract for exactly one home, with one to four tenants." .
+
+:Payment a owl:Class ;
+    rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :paymentFor ; owl:someValuesFrom :Lease ] ;
+    rdfs:comment "Money a tenant pays under a lease." .
+
+:MaintenanceRequest a owl:Class ;
+    rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :concernsProperty ; owl:someValuesFrom :ResidentialProperty ] ;
+    rdfs:comment "A tenant's report that something in a home needs repair." .
+
+# --- Defined (equivalent) classes: membership is inferred, never asserted ---
+
+:ActiveLease a owl:Class ; rdfs:comment "Defined: a lease whose status is active." ;
+    owl:equivalentClass [ a owl:Class ; owl:intersectionOf ( :Lease
+        [ a owl:Restriction ; owl:onProperty :leaseStatus ; owl:hasValue "active" ] ) ] .
+
+:OccupiedProperty a owl:Class ; rdfs:comment "Defined: a home covered by an active lease." ;
+    owl:equivalentClass [ a owl:Class ; owl:intersectionOf ( :ResidentialProperty
+        [ a owl:Restriction ; owl:onProperty :coveredBy ; owl:someValuesFrom :ActiveLease ] ) ] .
+
+:PremiumProperty a owl:Class ; rdfs:comment "Defined: a home with a monthly rent of PKR 150,000 or more." ;
+    owl:equivalentClass [ a owl:Class ; owl:intersectionOf ( :ResidentialProperty
+        [ a owl:Restriction ; owl:onProperty :monthlyRent ; owl:someValuesFrom
+            [ a rdfs:Datatype ; owl:onDatatype xsd:integer ; owl:withRestrictions ( [ xsd:minInclusive 150000 ] ) ] ] ) ] .
+
+:PortfolioLandlord a owl:Class ; rdfs:comment "Defined: a landlord who owns at least two homes." ;
+    owl:equivalentClass [ a owl:Class ; owl:intersectionOf ( :Landlord
+        [ a owl:Restriction ; owl:onProperty :owns ; owl:minQualifiedCardinality "2"^^xsd:nonNegativeInteger ; owl:onClass :ResidentialProperty ] ) ] .
+
+:HouseSpecialist a owl:Class ; rdfs:comment "Defined: an agent who manages at least one house and nothing but houses." ;
+    owl:equivalentClass [ a owl:Class ; owl:intersectionOf ( :Agent
+        [ a owl:Restriction ; owl:onProperty :manages ; owl:someValuesFrom :House ]
+        [ a owl:Restriction ; owl:onProperty :manages ; owl:allValuesFrom :House ] ) ] .
+
+# --- Disjoint groups ---
+# Tenant, Landlord and Agent are deliberately NOT disjoint: one person can hold several roles.
+
+[] a owl:AllDisjointClasses ; owl:members ( :Person :RentalAgency :ResidentialProperty :Location :Lease :Payment :MaintenanceRequest ) .
+[] a owl:AllDisjointClasses ; owl:members ( :Apartment :House :Studio ) .
+:City owl:disjointWith :Neighbourhood .
+
+#################################################################
+# 2. Object properties (17)
+#################################################################
+
+:owns a owl:ObjectProperty ; rdfs:domain :Landlord ; rdfs:range :ResidentialProperty ; owl:inverseOf :ownedBy .
+:ownedBy a owl:ObjectProperty ; rdfs:domain :ResidentialProperty ; rdfs:range :Landlord .
+
+:manages a owl:ObjectProperty ; rdfs:domain :Agent ; rdfs:range :ResidentialProperty ; owl:inverseOf :managedBy .
+:managedBy a owl:ObjectProperty , owl:FunctionalProperty ; rdfs:domain :ResidentialProperty ; rdfs:range :Agent .
+
+:worksFor a owl:ObjectProperty , owl:FunctionalProperty ; rdfs:domain :Agent ; rdfs:range :RentalAgency .
+
+:coversProperty a owl:ObjectProperty ; rdfs:domain :Lease ; rdfs:range :ResidentialProperty ; owl:inverseOf :coveredBy .
+:coveredBy a owl:ObjectProperty ; rdfs:domain :ResidentialProperty ; rdfs:range :Lease .
+
+:hasTenant a owl:ObjectProperty ; rdfs:domain :Lease ; rdfs:range :Tenant ; owl:inverseOf :isTenantIn .
+:isTenantIn a owl:ObjectProperty ; rdfs:domain :Tenant ; rdfs:range :Lease .
+
+:hasRented a owl:ObjectProperty ; rdfs:domain :Tenant ; rdfs:range :ResidentialProperty ;
+    owl:propertyChainAxiom ( :isTenantIn :coversProperty ) ;
+    rdfs:comment "Inferred: a tenant in a lease has rented the home that lease covers (now or in the past)." .
+
+:locatedIn a owl:ObjectProperty , owl:TransitiveProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( :ResidentialProperty :Location ) ] ; rdfs:range :Location .
+:directlyIn a owl:ObjectProperty , owl:FunctionalProperty ; rdfs:subPropertyOf :locatedIn ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( :ResidentialProperty :Location ) ] ; rdfs:range :Location ;
+    rdfs:comment "Non-transitive step used for assertions and restrictions; locatedIn is inferred from it." .
+:adjacentTo a owl:ObjectProperty , owl:SymmetricProperty ; rdfs:domain :Neighbourhood ; rdfs:range :Neighbourhood .
+
+:paymentFor a owl:ObjectProperty , owl:FunctionalProperty ; rdfs:domain :Payment ; rdfs:range :Lease .
+:paidBy a owl:ObjectProperty , owl:FunctionalProperty ; rdfs:domain :Payment ; rdfs:range :Tenant .
+
+:concernsProperty a owl:ObjectProperty , owl:FunctionalProperty ; rdfs:domain :MaintenanceRequest ; rdfs:range :ResidentialProperty .
+:raisedBy a owl:ObjectProperty , owl:FunctionalProperty ; rdfs:domain :MaintenanceRequest ; rdfs:range :Tenant .
+
+#################################################################
+# 3. Datatype properties (16)
+#################################################################
+
+:fullName a owl:DatatypeProperty ; rdfs:domain :Person ; rdfs:range xsd:string .
+:emailAddress a owl:DatatypeProperty ; rdfs:domain :Person ; rdfs:range xsd:string .
+:licenceNumber a owl:DatatypeProperty , owl:FunctionalProperty ; rdfs:domain :Agent ; rdfs:range xsd:string .
+:agencyName a owl:DatatypeProperty , owl:FunctionalProperty ; rdfs:domain :RentalAgency ; rdfs:range xsd:string .
+
+:addressLine a owl:DatatypeProperty , owl:FunctionalProperty ; rdfs:domain :ResidentialProperty ; rdfs:range xsd:string .
+:numberOfBedrooms a owl:DatatypeProperty , owl:FunctionalProperty ; rdfs:domain :ResidentialProperty ; rdfs:range xsd:nonNegativeInteger .
+:monthlyRent a owl:DatatypeProperty , owl:FunctionalProperty ; rdfs:domain :ResidentialProperty ; rdfs:range xsd:integer .
+:isFurnished a owl:DatatypeProperty , owl:FunctionalProperty ; rdfs:domain :ResidentialProperty ; rdfs:range xsd:boolean .
+
+:leaseStart a owl:DatatypeProperty , owl:FunctionalProperty ; rdfs:domain :Lease ; rdfs:range xsd:dateTime .
+:leaseEnd a owl:DatatypeProperty , owl:FunctionalProperty ; rdfs:domain :Lease ; rdfs:range xsd:dateTime .
+:leaseStatus a owl:DatatypeProperty , owl:FunctionalProperty ; rdfs:domain :Lease ;
+    rdfs:range [ a rdfs:Datatype ; owl:oneOf ( "active" "ended" ) ] .
+:securityDeposit a owl:DatatypeProperty , owl:FunctionalProperty ; rdfs:domain :Lease ; rdfs:range xsd:integer .
+
+:amountPaid a owl:DatatypeProperty , owl:FunctionalProperty ; rdfs:domain :Payment ; rdfs:range xsd:integer .
+:paymentDate a owl:DatatypeProperty , owl:FunctionalProperty ; rdfs:domain :Payment ; rdfs:range xsd:dateTime .
+
+:issueDescription a owl:DatatypeProperty ; rdfs:domain :MaintenanceRequest ; rdfs:range xsd:string .
+:isResolved a owl:DatatypeProperty , owl:FunctionalProperty ; rdfs:domain :MaintenanceRequest ; rdfs:range xsd:boolean .
+
+#################################################################
+# 4. Individuals (25, all invented)
+#################################################################
+
+:gulnagar a owl:NamedIndividual , :City .
+:canalView a owl:NamedIndividual , :Neighbourhood ; :directlyIn :gulnagar ; :adjacentTo :gardenBlock .
+:gardenBlock a owl:NamedIndividual , :Neighbourhood ; :directlyIn :gulnagar .
+
+:homeKeyAgency a owl:NamedIndividual , :RentalAgency ; :agencyName "HomeKey Rentals" .
+
+:agentSana a owl:NamedIndividual , :Agent ; :fullName "Sana Example" ; :licenceNumber "AG-001" ;
+    :worksFor :homeKeyAgency ; :manages :apartment1 , :apartment2 , :studio1 .
+# Closure axiom: Omar manages these two homes and no others.
+:agentOmar a owl:NamedIndividual , :Agent ; :fullName "Omar Example" ; :licenceNumber "AG-002" ;
+    :worksFor :homeKeyAgency ; :manages :house1 , :house2 ;
+    a [ a owl:Restriction ; owl:onProperty :manages ; owl:allValuesFrom [ a owl:Class ; owl:oneOf ( :house1 :house2 ) ] ] .
+
+:landlordFarah a owl:NamedIndividual , :Landlord ; :fullName "Farah Example" ; :owns :apartment1 , :house1 , :studio1 .
+:landlordKamran a owl:NamedIndividual , :Landlord ; :fullName "Kamran Example" ; :owns :apartment2 .
+# Hina is asserted only as a Person. Landlord and Tenant are both inferred for her.
+:hina a owl:NamedIndividual , :Person ; :fullName "Hina Example" ; :owns :house2 .
+
+:tenantAli a owl:NamedIndividual , :Tenant ; :fullName "Ali Example" ; :emailAddress "ali@example.org" .
+:tenantZara a owl:NamedIndividual , :Tenant ; :fullName "Zara Example" ; :emailAddress "zara@example.org" .
+:tenantBilal a owl:NamedIndividual , :Tenant ; :fullName "Bilal Example" ; :emailAddress "bilal@example.org" .
+
+:apartment1 a owl:NamedIndividual , :Apartment ; :directlyIn :canalView ; :addressLine "Flat 4, 12 Canal View" ;
+    :numberOfBedrooms 2 ; :monthlyRent 85000 ; :isFurnished true .
+:apartment2 a owl:NamedIndividual , :Apartment ; :directlyIn :gardenBlock ; :addressLine "Flat 9, 30 Garden Block" ;
+    :numberOfBedrooms 3 ; :monthlyRent 160000 ; :isFurnished true .
+:house1 a owl:NamedIndividual , :House ; :directlyIn :gardenBlock ; :addressLine "7 Garden Block" ;
+    :numberOfBedrooms 4 ; :monthlyRent 220000 ; :isFurnished false .
+# Closure axiom: house2 has no lease at all.
+:house2 a owl:NamedIndividual , :House ; :directlyIn :canalView ; :addressLine "21 Canal View" ;
+    :numberOfBedrooms 3 ; :monthlyRent 120000 ; :isFurnished false ;
+    a [ a owl:Restriction ; owl:onProperty :coveredBy ; owl:maxCardinality "0"^^xsd:nonNegativeInteger ] .
+# Closure axiom: lease4 (ended) is the only lease studio1 has ever had.
+:studio1 a owl:NamedIndividual , :Studio ; :directlyIn :canalView ; :addressLine "Unit 2, 15 Canal View" ;
+    :monthlyRent 40000 ; :isFurnished true ;
+    a [ a owl:Restriction ; owl:onProperty :coveredBy ; owl:allValuesFrom [ a owl:Class ; owl:oneOf ( :lease4 ) ] ] .
+
+:lease1 a owl:NamedIndividual , :Lease ; :coversProperty :apartment1 ; :hasTenant :tenantAli ; :leaseStatus "active" ;
+    :leaseStart "2026-03-01T00:00:00"^^xsd:dateTime ; :leaseEnd "2027-02-28T00:00:00"^^xsd:dateTime ; :securityDeposit 170000 .
+:lease2 a owl:NamedIndividual , :Lease ; :coversProperty :house1 ; :hasTenant :tenantZara , :tenantBilal ; :leaseStatus "active" ;
+    :leaseStart "2026-06-01T00:00:00"^^xsd:dateTime ; :leaseEnd "2027-05-31T00:00:00"^^xsd:dateTime ; :securityDeposit 440000 .
+:lease3 a owl:NamedIndividual , :Lease ; :coversProperty :apartment2 ; :hasTenant :hina ; :leaseStatus "active" ;
+    :leaseStart "2026-09-01T00:00:00"^^xsd:dateTime ; :leaseEnd "2027-08-31T00:00:00"^^xsd:dateTime ; :securityDeposit 320000 .
+:lease4 a owl:NamedIndividual , :Lease ; :coversProperty :studio1 ; :hasTenant :tenantAli ; :leaseStatus "ended" ;
+    :leaseStart "2025-02-01T00:00:00"^^xsd:dateTime ; :leaseEnd "2026-01-31T00:00:00"^^xsd:dateTime ; :securityDeposit 80000 .
+
+:payment1 a owl:NamedIndividual , :Payment ; :paymentFor :lease1 ; :paidBy :tenantAli ; :amountPaid 85000 ;
+    :paymentDate "2026-10-01T10:00:00"^^xsd:dateTime .
+:payment2 a owl:NamedIndividual , :Payment ; :paymentFor :lease2 ; :paidBy :tenantZara ; :amountPaid 220000 ;
+    :paymentDate "2026-10-02T12:30:00"^^xsd:dateTime .
+
+:request1 a owl:NamedIndividual , :MaintenanceRequest ; :concernsProperty :apartment1 ; :raisedBy :tenantAli ;
+    :issueDescription "Kitchen tap is leaking" ; :isResolved false .
+:request2 a owl:NamedIndividual , :MaintenanceRequest ; :concernsProperty :house1 ; :raisedBy :tenantBilal ;
+    :issueDescription "Broken window lock" ; :isResolved true .
+
+# OWL has no unique name assumption, so say that every individual is different.
+[] a owl:AllDifferent ; owl:distinctMembers (
+    :gulnagar :canalView :gardenBlock :homeKeyAgency :agentSana :agentOmar :landlordFarah :landlordKamran :hina
+    :tenantAli :tenantZara :tenantBilal :apartment1 :apartment2 :house1 :house2 :studio1
+    :lease1 :lease2 :lease3 :lease4 :payment1 :payment2 :request1 :request2 ) .

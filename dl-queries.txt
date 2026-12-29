@@ -1,0 +1,33 @@
+DL queries for the DL Query tab in Protege
+==========================================
+First choose View > Render by entity IRI short name.
+Then start HermiT (Reasoner > HermiT, then Reasoner > Start reasoner).
+Tick "Instances" on the right, paste one query, press Execute.
+
+CQ1  Which homes are occupied now?
+     OccupiedProperty
+     Expected: apartment1, apartment2, house1
+
+CQ2  Which homes are definitely vacant?
+     ResidentialProperty and not OccupiedProperty
+     Expected: house2, studio1
+
+CQ3  Which landlords own two or more homes?
+     PortfolioLandlord
+     Expected: landlordFarah
+
+CQ4  Which homes are in the city of Gulnagar?
+     ResidentialProperty and locatedIn value gulnagar
+     Expected: apartment1, apartment2, house1, house2, studio1
+
+CQ5  Which tenants have rented a premium home?
+     Tenant and hasRented some PremiumProperty
+     Expected: hina, tenantBilal, tenantZara
+
+CQ6  Which unresolved maintenance requests concern homes managed by Sana?
+     MaintenanceRequest and isResolved value false and concernsProperty some (managedBy value agentSana)
+     Expected: request1
+
+CQ7  Which agents manage only houses?
+     HouseSpecialist
+     Expected: agentOmar
